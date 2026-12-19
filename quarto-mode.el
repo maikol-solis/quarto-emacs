@@ -170,8 +170,6 @@ The search walks up from the current buffer's file looking for a
 
 (defun quarto-mode--process-line (line)
   "Process line LINE from a `quarto-preview' output."
-  (with-current-buffer (get-buffer-create "*debug*")
-    (insert line))
   (let ((re-url ".*Browse at \\(http://[.-:A-Z_a-z-]+?\\)$"))
     (cond
      ((string-match re-url line)
