@@ -262,13 +262,78 @@ changes, customize `quarto-preview-watch-inputs`."
   (compile (format "%s render %s" quarto-command
                    (shell-quote-argument buffer-file-name))))
 
+;;; Chunks ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defcustom quarto-chunk-languages
+  '("r" "python" "julia" "bash" "sql" "ojs" "mermaid" "dot")
+  "Languages offered for completion by `quarto-insert-chunk'."
+  :group 'quarto
+  :type '(repeat string))
+
+(defconst quarto-mode--chunk-header-re
+  "^[ \t]*```+[ \t]*{\\([[:alnum:]_.+-]+\\)"
+  "Regexp matching a code chunk header; group 1 is the language.")
+
+(defun quarto-mode--chunk-language-before-point ()
+  "Return the language of the closest chunk header before point, or nil."
+  (save-excursion
+    (when (re-search-backward quarto-mode--chunk-header-re nil t)
+      (match-string-no-properties 1))))
+
+(defun quarto-mode--in-chunk-body-p ()
+  "Return non-nil when point is inside the body of a fenced code chunk.
+Inline code spans do not count."
+  (let ((span (pm-innermost-span)))
+    (and (eq (car span) 'body)
+         (save-excursion
+           (goto-char (nth 1 span))
+           (when (bolp)
+             (forward-line -1))
+           (beginning-of-line)
+           (looking-at-p quarto-mode--chunk-header-re)))))
+
+(defun quarto-insert-chunk (language)
+  "Insert a LANGUAGE code chunk and move point inside it.
+Inside the body of a code chunk, split that chunk at the current
+line instead.  Interactively, prompt for LANGUAGE, defaulting to
+the language of the previous chunk."
+  (interactive
+   (let ((default (or (quarto-mode--chunk-language-before-point) "r")))
+     (list (completing-read (format-prompt "Chunk language" default)
+                            quarto-chunk-languages nil nil nil nil default))))
+  (if (quarto-mode--in-chunk-body-p)
+      (progn
+        (beginning-of-line)
+        (insert "```\n\n```{" language "}\n"))
+    (if (quarto-mode--blank-line-p)
+        (delete-region (line-beginning-position) (line-end-position))
+      (end-of-line)
+      (insert "\n"))
+    ;; Keep the chunk separated from surrounding text by blank lines.
+    (unless (or (bobp) (quarto-mode--blank-line-p -1))
+      (insert "\n"))
+    (insert "```{" language "}\n")
+    (save-excursion
+      (insert "\n```")
+      (cond ((eobp) (insert "\n"))
+            ((not (quarto-mode--blank-line-p 1)) (insert "\n"))))))
+
+(defun quarto-mode--blank-line-p (&optional n)
+  "Return non-nil if the line N lines away from point is blank.
+N defaults to 0, the current line.  Lines past the buffer end are blank."
+  (save-excursion
+    (or (/= 0 (forward-line (or n 0)))
+        (looking-at-p "[ \t]*$"))))
+
 (easy-menu-define quarto-menu
   (list poly-quarto-mode-map)
   "Menu for `quarto-mode'."
   '("Quarto"
     ["Start Preview" quarto-preview t]
     ["Stop Preview" quarto-preview-stop t]
-    ["Render" quarto-render t]))
+    ["Render" quarto-render t]
+    "---"
+    ["Insert Chunk" quarto-insert-chunk t]))
 
 ;;;###autoload
 (add-to-list 'auto-mode-alist '("\\.qmd\\'" . poly-quarto-mode))
