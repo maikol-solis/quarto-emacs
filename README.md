@@ -56,6 +56,23 @@ If you have [ESS](https://ess.r-project.org/), `quarto-mode` will use it. Otherw
 - `M-x quarto-render` renders the current file in a compilation buffer; `M-x quarto-preview-stop` stops the preview server.
 - `M-x quarto-insert-chunk` inserts a code chunk, prompting for its language (default: the previous chunk's). Inside a chunk it splits the chunk at the current line.
 
+## Key bindings
+
+Quarto commands live under polymode's prefix (`M-n` by default, see `polymode-prefix-key`) next to polymode's own chunk commands. They are also in the *Quarto* menu.
+
+| Key           | Command                                  |
+|---------------|------------------------------------------|
+| `M-n i`       | `quarto-insert-chunk`                    |
+| `M-n p`       | `quarto-preview`                         |
+| `M-n P`       | `quarto-preview-stop`                    |
+| `M-n r`       | `quarto-render`                          |
+| `M-n C-n`     | next chunk (polymode)                    |
+| `M-n C-p`     | previous chunk (polymode)                |
+| `M-n v v`     | run chunk or region (polymode)           |
+| `M-n v u`     | run chunks above point (polymode)        |
+| `M-n v d`     | run chunks below point (polymode)        |
+| `M-n v b`     | run all chunks (polymode)                |
+
 ## Differences in behavior between quarto-mode and markdown-mode
 
 * `C-c C-c *` behavior

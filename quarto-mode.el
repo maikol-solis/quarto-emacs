@@ -342,6 +342,27 @@ N defaults to 0, the current line.  Lines past the buffer end are blank."
     ["Run Chunks Below" polymode-eval-buffer-from-point-to-end t]
     ["Run All Chunks" polymode-eval-buffer t]))
 
+(defvar quarto-mode-prefix-map
+  (let ((map (make-sparse-keymap)))
+    (define-key map "i" #'quarto-insert-chunk)
+    (define-key map "p" #'quarto-preview)
+    (define-key map "P" #'quarto-preview-stop)
+    (define-key map "r" #'quarto-render)
+    map)
+  "Quarto commands bound under `polymode-prefix-key'.
+It inherits polymode's own prefix map, so chunk navigation and
+evaluation keys keep working.")
+
+;; Bind our own prefix map instead of adding keys to the inherited one,
+;; which is shared by every polymode.
+(when polymode-prefix-key
+  (let ((parent (lookup-key poly-quarto-mode-map polymode-prefix-key)))
+    (when (and (keymapp parent)
+               (not (eq parent quarto-mode-prefix-map)))
+      (set-keymap-parent quarto-mode-prefix-map parent))
+    (define-key poly-quarto-mode-map polymode-prefix-key
+                quarto-mode-prefix-map)))
+
 ;;;###autoload
 (add-to-list 'auto-mode-alist '("\\.qmd\\'" . poly-quarto-mode))
 
