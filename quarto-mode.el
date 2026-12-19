@@ -243,12 +243,22 @@ To control whether or not to show the display, customize
         (message "Quarto preview stopped"))
     (message "No quarto preview running")))
 
+(defun quarto-render ()
+  "Render the current file with `quarto render' in a compilation buffer."
+  (interactive)
+  (unless buffer-file-name
+    (user-error "Buffer is not visiting a file"))
+  (save-buffer)
+  (compile (format "%s render %s" quarto-command
+                   (shell-quote-argument buffer-file-name))))
+
 (easy-menu-define quarto-menu
   (list poly-quarto-mode-map)
   "Menu for `quarto-mode'."
   '("Quarto"
     ["Start Preview" quarto-preview t]
-    ["Stop Preview" quarto-preview-stop t]))
+    ["Stop Preview" quarto-preview-stop t]
+    ["Render" quarto-render t]))
 
 ;;;###autoload
 (add-to-list 'auto-mode-alist '("\\.qmd\\'" . poly-quarto-mode))
