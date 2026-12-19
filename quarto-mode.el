@@ -223,7 +223,7 @@ changes, customize `quarto-preview-watch-inputs`."
     (delete-process quarto-mode--preview-process))
   (when (get-buffer "*quarto-preview*")
     (kill-buffer "*quarto-preview*"))
-    
+  (setq quarto-mode--preview-url nil)
   (let* ((process
 	  (let ((process-environment (cons (concat "QUARTO_RENDER_TOKEN="
 						   quarto-mode--quarto-preview-uuid)
@@ -385,11 +385,11 @@ from finishing."
 	(save-buffer)
 	(cond
 	 ;; no process or exited process: restart
-	 ((and quarto-mode--preview-process
-	       (member (process-status quarto-mode--preview-process)
-		       (list 'exit 'signal nil)))
+	 ((not (process-live-p quarto-mode--preview-process))
 	  (quarto-preview)
 	  (error "Opening %s via quarto-preview" name))
+	 ((not quarto-mode--preview-url)
+	  (error "Quarto preview is still starting"))
 	 ;; re-run quarto-preview when previous quarto-preview server returns non-200
 	 (t
 	  (let ((req (format "%s://%s:%s/%s?path=%s"
