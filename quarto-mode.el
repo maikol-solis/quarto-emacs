@@ -233,11 +233,22 @@ To control whether or not to show the display, customize
 
 (defvar poly-quarto-mode-map)
 
+(defun quarto-preview-stop ()
+  "Stop the running quarto preview process, if any."
+  (interactive)
+  (if (process-live-p quarto-mode--preview-process)
+      (progn
+        (delete-process quarto-mode--preview-process)
+        (setq quarto-mode--preview-process nil)
+        (message "Quarto preview stopped"))
+    (message "No quarto preview running")))
+
 (easy-menu-define quarto-menu
   (list poly-quarto-mode-map)
   "Menu for `quarto-mode'."
   '("Quarto"
-    ["Start Preview" quarto-preview t]))
+    ["Start Preview" quarto-preview t]
+    ["Stop Preview" quarto-preview-stop t]))
 
 ;;;###autoload
 (add-to-list 'auto-mode-alist '("\\.qmd\\'" . poly-quarto-mode))
