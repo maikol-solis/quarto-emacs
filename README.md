@@ -56,7 +56,7 @@ If you have [ESS](https://ess.r-project.org/), `quarto-mode` will use it. Otherw
 - `C-u M-x quarto-preview` prompts for the output format (taken from the `format:` keys of the front matter) and previews it with `--to`.
 - `quarto-preview-browser` chooses where the preview opens: the system browser (`quarto`, the default), nowhere (`nil`), or any function called with the URL, such as `eww` or `xwidget-webkit-browse-url`.
 - Render on save: with `quarto-render-on-save`, or `editor: render-on-save: true` in the front matter, saving rerenders the document in the running preview.
-- `M-x quarto-render` renders the current file in a compilation buffer; `M-x quarto-preview-stop` stops the preview server.
+- `M-x quarto-render` renders the current file in a compilation buffer; `M-x quarto-convert` converts between `.qmd` and `.ipynb`; `M-x quarto-preview-stop` stops the preview server.
 - `M-x quarto-insert-chunk` inserts a code chunk, prompting for its language (default: the previous chunk's). Inside a chunk it splits the chunk at the current line.
 - Code evaluation in chunks: R through ESS, Python through `python.el`, and Julia through [julia-snail](https://github.com/gcv/julia-snail) or [julia-repl](https://github.com/tpapp/julia-repl), whichever minor mode is active.
 
@@ -70,6 +70,7 @@ Quarto commands live under polymode's prefix (`M-n` by default, see `polymode-pr
 | `M-n p`       | `quarto-preview`                         |
 | `M-n P`       | `quarto-preview-stop`                    |
 | `M-n r`       | `quarto-render`                          |
+| `M-n c`       | `quarto-convert`                         |
 | `M-n C-n`     | next chunk (polymode)                    |
 | `M-n C-p`     | previous chunk (polymode)                |
 | `M-n v v`     | run chunk or region (polymode)           |

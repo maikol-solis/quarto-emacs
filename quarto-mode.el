@@ -404,6 +404,15 @@ N defaults to 0, the current line.  Lines past the buffer end are blank."
     (or (/= 0 (forward-line (or n 0)))
         (looking-at-p "[ \t]*$"))))
 
+(defun quarto-convert ()
+  "Convert the current file between .qmd and .ipynb with `quarto convert'."
+  (interactive)
+  (unless buffer-file-name
+    (user-error "Buffer is not visiting a file"))
+  (save-buffer)
+  (compile (format "%s convert %s" quarto-command
+                   (shell-quote-argument buffer-file-name))))
+
 (easy-menu-define quarto-menu
   (list poly-quarto-mode-map)
   "Menu for `quarto-mode'."
@@ -412,6 +421,7 @@ N defaults to 0, the current line.  Lines past the buffer end are blank."
     ["Preview Format..." (quarto-preview (quarto-mode--read-format)) t]
     ["Stop Preview" quarto-preview-stop t]
     ["Render" quarto-render t]
+    ["Convert qmd/ipynb" quarto-convert t]
     ["Render on Save" (customize-set-variable 'quarto-render-on-save
                                               (not quarto-render-on-save))
      :style toggle :selected quarto-render-on-save]
@@ -431,6 +441,7 @@ N defaults to 0, the current line.  Lines past the buffer end are blank."
     (define-key map "p" #'quarto-preview)
     (define-key map "P" #'quarto-preview-stop)
     (define-key map "r" #'quarto-render)
+    (define-key map "c" #'quarto-convert)
     map)
   "Quarto commands bound under `polymode-prefix-key'.
 It inherits polymode's own prefix map, so chunk navigation and
