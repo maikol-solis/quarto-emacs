@@ -474,6 +474,32 @@ END-REGION, and insert the output of `quarto render' in BUF."
   (when (boundp 'python-ts-mode-hook)
     (add-hook 'python-ts-mode-hook #'quarto-mode--python-mode-hook)))
 
+;;; Julia evaluation ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(declare-function julia-snail-send-code-cell "julia-snail" (block-start block-end))
+(declare-function julia-repl--send-string "julia-repl"
+                  (string &optional no-newline no-bracketed-paste))
+
+(defun quarto-mode--eval-julia-region (beg end _msg)
+  "Send Julia region from BEG to END to the running Julia REPL.
+Use julia-snail when `julia-snail-mode' is on, else julia-repl."
+  (cond
+   ((bound-and-true-p julia-snail-mode)
+    (julia-snail-send-code-cell beg end))
+   ((bound-and-true-p julia-repl-mode)
+    (julia-repl--send-string (buffer-substring-no-properties beg end)))
+   (t (user-error
+       "Enable `julia-snail-mode' or `julia-repl-mode' to evaluate Julia"))))
+
+(defun quarto-mode--julia-mode-hook ()
+  "Set up Julia code evaluation in polymode chunks."
+  (when (bound-and-true-p polymode-mode)
+    (setq-local polymode-eval-region-function
+                #'quarto-mode--eval-julia-region)))
+
+(add-hook 'julia-mode-hook #'quarto-mode--julia-mode-hook)
+(add-hook 'julia-ts-mode-hook #'quarto-mode--julia-mode-hook)
+
 ;;; Advice functions ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (defun quarto-mode--is-block-p ()

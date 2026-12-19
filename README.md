@@ -55,6 +55,7 @@ If you have [ESS](https://ess.r-project.org/), `quarto-mode` will use it. Otherw
 - Integration with poly-markdown's compilation. The default poly-markdown configuration runs plain `pandoc` on the document; `quarto-mode` uses `quarto render`.
 - `M-x quarto-render` renders the current file in a compilation buffer; `M-x quarto-preview-stop` stops the preview server.
 - `M-x quarto-insert-chunk` inserts a code chunk, prompting for its language (default: the previous chunk's). Inside a chunk it splits the chunk at the current line.
+- Code evaluation in chunks: R through ESS, Python through `python.el`, and Julia through [julia-snail](https://github.com/gcv/julia-snail) or [julia-repl](https://github.com/tpapp/julia-repl), whichever minor mode is active.
 
 ## Key bindings
 
