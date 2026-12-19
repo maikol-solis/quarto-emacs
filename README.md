@@ -58,6 +58,10 @@ If you have [ESS](https://ess.r-project.org/), `quarto-mode` will use it. Otherw
 - Render on save: with `quarto-render-on-save`, or `editor: render-on-save: true` in the front matter, saving rerenders the document in the running preview.
 - `M-x quarto-render` renders the current file in a compilation buffer; `M-x quarto-convert` converts between `.qmd` and `.ipynb`; `M-x quarto-preview-stop` stops the preview server.
 - `M-x imenu` lists headings plus chunk labels (`#| label:`) and `{#id}` attributes.
+- Completion (`completion-at-point`, so it works with corfu/company):
+  - after `@`: cross-reference ids of the document and of the other files of its quarto project, and citation keys from the `bibliography:` BibTeX files (front matter and `_quarto.yml`);
+  - after `#| ` in a code chunk: cell options, read from the schema of your quarto installation;
+  - at the start of a front matter line: document options, from the same schema.
 - `M-x quarto-insert-chunk` inserts a code chunk, prompting for its language (default: the previous chunk's). Inside a chunk it splits the chunk at the current line.
 - Code evaluation in chunks: R through ESS, Python through `python.el`, and Julia through [julia-snail](https://github.com/gcv/julia-snail) or [julia-repl](https://github.com/tpapp/julia-repl), whichever minor mode is active.
 

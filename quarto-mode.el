@@ -414,6 +414,10 @@ N defaults to 0, the current line.  Lines past the buffer end are blank."
   "{[^}\n]*?#\\([[:alpha:]][[:alnum:]_:-]*\\)"
   "Regexp matching an `{#id}' attribute; group 1 is the identifier.")
 
+(defconst quarto-mode--cell-option-prefix-re
+  "^[ \t]*\\(?:#\\|//\\|--\\)|[ \t]*"
+  "Regexp matching the comment prefix of a cell option line, up to the option.")
+
 (defun quarto-mode--scan-ids ()
   "Return (ID . POSITION) pairs for labels and `{#id}' attributes, in order."
   (let (ids)
@@ -438,6 +442,202 @@ N defaults to 0, the current line.  Lines past the buffer end are blank."
     (if ids
         (append index (list (cons "Labels" ids)))
       index)))
+
+(defvar quarto-mode--file-cache (make-hash-table :test #'equal)
+  "Cache of per-file scan results, keyed by (KIND . FILE).
+Values are (MTIME . RESULT).")
+
+(defun quarto-mode--cached-file-scan (kind file scanner)
+  "Return SCANNER's result on FILE, cached under KIND until FILE changes.
+SCANNER is called without arguments in a buffer holding FILE."
+  (let* ((key (cons kind file))
+         (mtime (file-attribute-modification-time (file-attributes file)))
+         (hit (gethash key quarto-mode--file-cache)))
+    (if (and hit (equal (car hit) mtime))
+        (cdr hit)
+      (let ((result (with-temp-buffer
+                      (insert-file-contents file)
+                      (funcall scanner))))
+        (puthash key (cons mtime result) quarto-mode--file-cache)
+        result))))
+
+(defun quarto-mode--project-files ()
+  "Return the other .qmd files of the current quarto project."
+  (let ((root (and buffer-file-name
+                   (quarto-mode--buffer-in-quarto-project-p)))
+        (self (and buffer-file-name (file-truename buffer-file-name))))
+    (when root
+      (seq-remove
+       (lambda (f) (equal (file-truename f) self))
+       (directory-files-recursively
+        root "\\.qmd\\'" nil
+        (lambda (dir)
+          (not (string-match-p "\\`[._]\\|\\`\\(renv\\|node_modules\\)\\'"
+                               (file-name-nondirectory dir)))))))))
+
+(defun quarto-mode--crossref-ids ()
+  "Return the cross-reference ids of the buffer and its quarto project."
+  (delete-dups
+   (append (mapcar #'car (quarto-mode--scan-ids))
+           (mapcan (lambda (f)
+                     (copy-sequence
+                      (quarto-mode--cached-file-scan
+                       'ids f (lambda () (mapcar #'car (quarto-mode--scan-ids))))))
+                   (quarto-mode--project-files)))))
+
+(defun quarto-mode--yaml-values (key beg end)
+  "Return the values of top-level KEY between BEG and END.
+Handle `key: value', `key: [a, b]' and a block list of `- value'."
+  (save-excursion
+    (goto-char beg)
+    (when (re-search-forward
+           (format "^%s:[ \t]*\\([^#\n]*\\)" (regexp-quote key)) end t)
+      (let ((inline (string-trim (match-string-no-properties 1)))
+            values)
+        (cond
+         ((string-prefix-p "[" inline)
+          (split-string (string-trim inline "\\[" "\\]")
+                        "," t "[ \t\"']+"))
+         ((not (string-empty-p inline))
+          (list (string-trim inline "[\"']" "[\"']")))
+         (t
+          (forward-line 1)
+          (while (and (< (point) end)
+                      (looking-at "[ \t]+-[ \t]*\\([^#\n]+\\)"))
+            (push (string-trim (match-string-no-properties 1) "[\"' \t]+" "[\"' \t]+")
+                  values)
+            (forward-line 1))
+          (nreverse values)))))))
+
+(defun quarto-mode--bibliography-files ()
+  "Return the bibliography files of the document and its quarto project."
+  (let ((bounds (quarto-mode--front-matter-bounds))
+        (root (and buffer-file-name
+                   (quarto-mode--buffer-in-quarto-project-p)))
+        files)
+    (when bounds
+      (save-restriction
+        (widen)
+        (dolist (f (quarto-mode--yaml-values "bibliography"
+                                             (car bounds) (cdr bounds)))
+          (push (expand-file-name f) files))))
+    (when root
+      (let ((config (expand-file-name "_quarto.yml" root)))
+        (dolist (f (quarto-mode--cached-file-scan
+                    'bibliography config
+                    (lambda ()
+                      (quarto-mode--yaml-values "bibliography"
+                                                (point-min) (point-max)))))
+          (push (expand-file-name f root) files))))
+    (seq-filter #'file-readable-p (delete-dups files))))
+
+(defun quarto-mode--bib-keys ()
+  "Return the citation keys of the document's BibTeX bibliographies."
+  (mapcan
+   (lambda (file)
+     (copy-sequence
+      (quarto-mode--cached-file-scan
+       'bib file
+       (lambda ()
+         (let (keys)
+           (while (re-search-forward
+                   "^[ \t]*@\\([[:alpha:]]+\\)[ \t]*[{(][ \t]*\\([^, \t\n]+\\)," nil t)
+             (unless (member (downcase (match-string 1))
+                             '("comment" "string" "preamble"))
+               (push (match-string-no-properties 2) keys)))
+           keys)))))
+   (seq-filter (lambda (f) (string-match-p "\\.bib\\(tex\\)?\\'" f))
+               (quarto-mode--bibliography-files))))
+
+(defun quarto-mode--schema-directory ()
+  "Return the schema directory of the quarto installation, or nil."
+  (let ((exe (and (stringp quarto-command) (executable-find quarto-command))))
+    (when exe
+      (let ((dir (expand-file-name "../share/schema"
+                                   (file-name-directory (file-truename exe)))))
+        (and (file-directory-p dir) dir)))))
+
+(defvar quarto-mode--schema-cache (make-hash-table :test #'equal)
+  "Option names read from quarto schema files, keyed by file glob.")
+
+(defun quarto-mode--schema-names (glob)
+  "Return the option names declared in quarto schema files matching GLOB."
+  (with-memoization (gethash glob quarto-mode--schema-cache)
+    (let ((dir (quarto-mode--schema-directory)))
+      (when dir
+        (delete-dups
+         (mapcan (lambda (file)
+                   (with-temp-buffer
+                     (insert-file-contents file)
+                     (let (names)
+                       (while (re-search-forward
+                               "^- name: \\([[:alnum:]_-]+\\)" nil t)
+                         (push (match-string-no-properties 1) names))
+                       names)))
+                 (file-expand-wildcards (expand-file-name glob dir))))))))
+
+(defconst quarto-mode--fallback-cell-options
+  '("label" "echo" "eval" "output" "include" "warning" "error" "message"
+    "cache" "code-fold" "fig-cap" "fig-alt" "fig-width" "fig-height"
+    "fig-align" "tbl-cap" "layout-ncol" "column")
+  "Cell options offered when the quarto schema cannot be found.")
+
+(defun quarto-mode--capf-ref ()
+  "Complete cross-reference ids and citation keys after `@'."
+  (unless (quarto-mode--in-chunk-body-p)
+    (let ((end (point)))
+      (save-excursion
+        (skip-chars-backward "[:alnum:]_:.-")
+        (when (and (eq (char-before) ?@)
+                   (or (= (1- (point)) (point-min))
+                       (memq (char-before (1- (point)))
+                             '(?\s ?\t ?\n ?\[ ?\( ?\; ?-))))
+          (let* ((ids (quarto-mode--crossref-ids))
+                 (keys (quarto-mode--bib-keys)))
+            (list (point) end (delete-dups (append ids keys))
+                  :annotation-function
+                  (lambda (c) (if (member c ids) " xref" " cite"))
+                  :exclusive 'no)))))))
+
+(defun quarto-mode--capf-cell-option ()
+  "Complete cell option names on `#|' lines inside code chunks."
+  (when (quarto-mode--in-chunk-body-p)
+    (let ((end (point)))
+      (save-excursion
+        (skip-chars-backward "[:alnum:]-")
+        (when (looking-back quarto-mode--cell-option-prefix-re
+                            (line-beginning-position))
+          (list (point) end
+                (or (quarto-mode--schema-names "cell-*.yml")
+                    quarto-mode--fallback-cell-options)
+                :exclusive 'no
+                :exit-function
+                (lambda (_string status)
+                  (when (eq status 'finished)
+                    (insert ": ")))))))))
+
+(defun quarto-mode--capf-front-matter ()
+  "Complete top-level front matter keys."
+  (let ((bounds (quarto-mode--front-matter-bounds))
+        (end (point)))
+    (when (and bounds (<= (car bounds) end (cdr bounds)))
+      (save-excursion
+        (skip-chars-backward "[:alnum:]_-")
+        (when (bolp)
+          (let ((names (quarto-mode--schema-names "document-*.yml")))
+            (when names
+              (list (point) end names
+                    :exclusive 'no
+                    :exit-function
+                    (lambda (_string status)
+                      (when (eq status 'finished)
+                        (insert ": ")))))))))))
+
+(defun quarto-mode--completion-at-point ()
+  "Complete cross-references, citations, cell options and front matter."
+  (or (quarto-mode--capf-ref)
+      (quarto-mode--capf-cell-option)
+      (quarto-mode--capf-front-matter)))
 
 (defun quarto-convert ()
   "Convert the current file between .qmd and .ipynb with `quarto convert'."
@@ -606,6 +806,8 @@ END-REGION, and insert the output of `quarto render' in BUF."
   (unless (eq imenu-create-index-function #'quarto-mode--imenu-create-index)
     (setq-local quarto-mode--imenu-base-function imenu-create-index-function)
     (setq-local imenu-create-index-function #'quarto-mode--imenu-create-index))
+  (add-hook 'completion-at-point-functions
+            #'quarto-mode--completion-at-point nil t)
   (unless quarto-mode-advice-installed
     (advice-add #'fill-paragraph :around #'quarto-mode--fill-paragraph)
     (setq quarto-mode-advice-installed t)))
