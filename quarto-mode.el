@@ -165,8 +165,12 @@ The search walks up from the current buffer's file looking for a
 \"_quarto.yml\" project configuration."
   (locate-dominating-file buffer-file-name "_quarto.yml"))
 
-(defvar quarto-mode--preview-process nil)
-(defvar quarto-mode--preview-url nil)
+;; A single preview process is shared by all buffers: previewing a
+;; second file replaces the preview of the first one.
+(defvar quarto-mode--preview-process nil
+  "The running `quarto preview' process, if any.")
+(defvar quarto-mode--preview-url nil
+  "Parsed URL served by the running `quarto preview' process.")
 
 (defun quarto-mode--process-line (line)
   "Process line LINE from a `quarto-preview' output."
