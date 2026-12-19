@@ -1,5 +1,24 @@
 * Features
 
+** TODO LSP inside code chunks
+VS Code (Pylance, R LSP) and quarto-nvim (otter.nvim) give hover,
+completion and diagnostics inside chunks.  Eglot does not attach well
+to polymode inner buffers; an otter-style shadow buffer per language
+would be needed.
+
+** TODO Quarto language server through eglot
+YAML diagnostics and hover as in VS Code.  Check whether the server in
+quarto-dev/quarto (apps/lsp) can run standalone.
+
+** TODO Math / Mermaid / Graphviz live preview
+VS Code previews these inline (Ctrl+Shift+L).
+
+** TODO Snippets for callouts, tabsets, layouts and figures
+Shipping a snippets/ directory needs a MELPA recipe :files change.
+
+** TODO Per-file preview processes
+A single preview process is shared; previewing another file replaces it.
+
 * Bugs
 
 ** Interaction with uniquify
