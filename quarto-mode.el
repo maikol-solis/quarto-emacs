@@ -201,9 +201,60 @@ This is a process filter operating on process PROC and input STRING."
 ;; we obtained this uuid ourselves on 2022-04-04
 (defconst quarto-mode--quarto-preview-uuid "5E89DF46-0E7B-4604-A76A-58EC4E12A11B")
 
-(defun quarto-preview ()
+(defvar quarto-mode--preview-format nil
+  "Output format requested for the running preview, or nil for the default.")
+
+(defun quarto-mode--front-matter-bounds ()
+  "Return (BEG . END) of the YAML front matter of the buffer, or nil."
+  (save-excursion
+    (save-restriction
+      (widen)
+      (goto-char (point-min))
+      (when (looking-at "---[ \t]*$")
+        (forward-line 1)
+        (let ((beg (point)))
+          (when (re-search-forward "^\\(---\\|\\.\\.\\.\\)[ \t]*$" nil t)
+            (cons beg (match-beginning 0))))))))
+
+(defun quarto-mode--front-matter-formats ()
+  "Return the output formats listed under `format:' in the front matter."
+  (let ((bounds (quarto-mode--front-matter-bounds))
+        formats indent)
+    (when bounds
+      (save-excursion
+        (save-restriction
+          (widen)
+          (goto-char (car bounds))
+          (when (re-search-forward "^format:[ \t]*\\([^ \t\n#]*\\)" (cdr bounds) t)
+            (if (not (string-empty-p (match-string 1)))
+                (push (match-string-no-properties 1) formats)
+              (forward-line 1)
+              (while (< (point) (cdr bounds))
+                (cond
+                 ((looking-at-p "[ \t]*\\(#.*\\)?$"))
+                 ((looking-at-p "[^ \t]")
+                  (goto-char (cdr bounds)))
+                 ((looking-at "\\([ \t]+\\)\\([[:alnum:]_.+-]+\\):")
+                  (unless indent
+                    (setq indent (length (match-string 1))))
+                  (when (= indent (length (match-string 1)))
+                    (push (match-string-no-properties 2) formats))))
+                (forward-line 1)))))))
+    (nreverse formats)))
+
+(defun quarto-mode--read-format ()
+  "Read an output format, offering the formats of the front matter first."
+  (let* ((formats (or (quarto-mode--front-matter-formats)
+                      '("html" "pdf" "docx" "revealjs" "typst")))
+         (default (car formats)))
+    (completing-read (format-prompt "Preview format" default)
+                     formats nil nil nil nil default)))
+
+(defun quarto-preview (&optional format)
   "Start (or restart) a quarto preview process.
-The preview process automatically rerenders documents.
+The preview process automatically rerenders documents.  With a
+prefix argument, prompt for the output FORMAT to preview, taken
+from the front matter.
 
 `quarto-preview` checks parent directories for a `_quarto.yml`
 file.  If one is found, then `quarto-preview` previews that entire
@@ -218,12 +269,14 @@ the file system.
 To control whether or not to show the display, customize
 `quarto-preview-display-buffer`.  To let quarto rerender on file
 changes, customize `quarto-preview-watch-inputs`."
-  (interactive)
+  (interactive (list (when current-prefix-arg
+                       (quarto-mode--read-format))))
   (when quarto-mode--preview-process
     (delete-process quarto-mode--preview-process))
   (when (get-buffer "*quarto-preview*")
     (kill-buffer "*quarto-preview*"))
-  (setq quarto-mode--preview-url nil)
+  (setq quarto-mode--preview-url nil
+        quarto-mode--preview-format format)
   (let* ((process
 	  (let ((process-environment (cons (concat "QUARTO_RENDER_TOKEN="
 						   quarto-mode--quarto-preview-uuid)
@@ -232,6 +285,8 @@ changes, customize `quarto-preview-watch-inputs`."
 			  :buffer "*quarto-preview*"
 			  :command (append
 				    (list quarto-command "preview" buffer-file-name)
+				    (when format
+				      (list "--to" format))
 				    (unless quarto-preview-watch-inputs
 				      '("--no-watch-inputs")))))))
     (setq quarto-mode--preview-process process)
@@ -330,6 +385,7 @@ N defaults to 0, the current line.  Lines past the buffer end are blank."
   "Menu for `quarto-mode'."
   '("Quarto"
     ["Start Preview" quarto-preview t]
+    ["Preview Format..." (quarto-preview (quarto-mode--read-format)) t]
     ["Stop Preview" quarto-preview-stop t]
     ["Render" quarto-render t]
     "---"
@@ -372,7 +428,7 @@ evaluation keys keep working.")
 
 This is an internal function."
   (unless (= (request-response-status-code response) 200)
-    (quarto-preview)))
+    (quarto-preview quarto-mode--preview-format)))
 
 (defun quarto-mode--maybe-preview (name)
   "Call `quarto-preview' with filename NAME when needed.
@@ -386,7 +442,7 @@ from finishing."
 	(cond
 	 ;; no process or exited process: restart
 	 ((not (process-live-p quarto-mode--preview-process))
-	  (quarto-preview)
+	  (quarto-preview quarto-mode--preview-format)
 	  (error "Opening %s via quarto-preview" name))
 	 ((not quarto-mode--preview-url)
 	  (error "Quarto preview is still starting"))
