@@ -404,6 +404,41 @@ N defaults to 0, the current line.  Lines past the buffer end are blank."
     (or (/= 0 (forward-line (or n 0)))
         (looking-at-p "[ \t]*$"))))
 
+;;; Outline and completion ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defconst quarto-mode--label-re
+  "^[ \t]*\\(?:#\\|//\\|--\\)|[ \t]*label:[ \t]*[\"']?\\([[:alnum:]_:-]+\\)"
+  "Regexp matching a `#| label:' cell option; group 1 is the label.")
+
+(defconst quarto-mode--attribute-id-re
+  "{[^}\n]*?#\\([[:alpha:]][[:alnum:]_:-]*\\)"
+  "Regexp matching an `{#id}' attribute; group 1 is the identifier.")
+
+(defun quarto-mode--scan-ids ()
+  "Return (ID . POSITION) pairs for labels and `{#id}' attributes, in order."
+  (let (ids)
+    (save-excursion
+      (save-restriction
+        (widen)
+        (dolist (re (list quarto-mode--label-re quarto-mode--attribute-id-re))
+          (goto-char (point-min))
+          (while (re-search-forward re nil t)
+            (push (cons (match-string-no-properties 1) (match-beginning 0))
+                  ids)))))
+    (sort ids (lambda (a b) (< (cdr a) (cdr b))))))
+
+(defvar-local quarto-mode--imenu-base-function nil
+  "The `imenu-create-index-function' that quarto-mode extends.")
+
+(defun quarto-mode--imenu-create-index ()
+  "Return an imenu index of headings plus chunk labels and `{#id}'s."
+  (let ((index (and quarto-mode--imenu-base-function
+                    (funcall quarto-mode--imenu-base-function)))
+        (ids (quarto-mode--scan-ids)))
+    (if ids
+        (append index (list (cons "Labels" ids)))
+      index)))
+
 (defun quarto-convert ()
   "Convert the current file between .qmd and .ipynb with `quarto convert'."
   (interactive)
@@ -568,6 +603,9 @@ END-REGION, and insert the output of `quarto render' in BUF."
   ;; tell markdown-mode to use quarto-command for C-c C-c
   (setq-local markdown-command #'quarto-mode-markdown-command)
   (setq-local markdown-command-needs-filename t)
+  (unless (eq imenu-create-index-function #'quarto-mode--imenu-create-index)
+    (setq-local quarto-mode--imenu-base-function imenu-create-index-function)
+    (setq-local imenu-create-index-function #'quarto-mode--imenu-create-index))
   (unless quarto-mode-advice-installed
     (advice-add #'fill-paragraph :around #'quarto-mode--fill-paragraph)
     (setq quarto-mode-advice-installed t)))

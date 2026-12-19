@@ -57,6 +57,7 @@ If you have [ESS](https://ess.r-project.org/), `quarto-mode` will use it. Otherw
 - `quarto-preview-browser` chooses where the preview opens: the system browser (`quarto`, the default), nowhere (`nil`), or any function called with the URL, such as `eww` or `xwidget-webkit-browse-url`.
 - Render on save: with `quarto-render-on-save`, or `editor: render-on-save: true` in the front matter, saving rerenders the document in the running preview.
 - `M-x quarto-render` renders the current file in a compilation buffer; `M-x quarto-convert` converts between `.qmd` and `.ipynb`; `M-x quarto-preview-stop` stops the preview server.
+- `M-x imenu` lists headings plus chunk labels (`#| label:`) and `{#id}` attributes.
 - `M-x quarto-insert-chunk` inserts a code chunk, prompting for its language (default: the previous chunk's). Inside a chunk it splits the chunk at the current line.
 - Code evaluation in chunks: R through ESS, Python through `python.el`, and Julia through [julia-snail](https://github.com/gcv/julia-snail) or [julia-repl](https://github.com/tpapp/julia-repl), whichever minor mode is active.
 
