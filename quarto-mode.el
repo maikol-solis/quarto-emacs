@@ -124,6 +124,13 @@ nil opens nothing.  A function, such as `eww' or
                  (const :tag "Do not open a browser" nil)
                  (function :tag "Function called with the URL")))
 
+(defcustom quarto-render-on-save nil
+  "When non-nil, saving a file rerenders it in the running preview.
+The document can also opt in with `editor: render-on-save: true'
+in its front matter.  Nothing happens when no preview is running."
+  :group 'quarto
+  :type 'boolean)
+
 (defcustom quarto-force-preview t
   "When t, route markdown rendering through `quarto-preview'.
 This avoids producing disk output for every render command."
@@ -405,6 +412,9 @@ N defaults to 0, the current line.  Lines past the buffer end are blank."
     ["Preview Format..." (quarto-preview (quarto-mode--read-format)) t]
     ["Stop Preview" quarto-preview-stop t]
     ["Render" quarto-render t]
+    ["Render on Save" (customize-set-variable 'quarto-render-on-save
+                                              (not quarto-render-on-save))
+     :style toggle :selected quarto-render-on-save]
     "---"
     ["Insert Chunk" quarto-insert-chunk t]
     ["Next Chunk" polymode-next-chunk t]
@@ -447,6 +457,23 @@ This is an internal function."
   (unless (= (request-response-status-code response) 200)
     (quarto-preview quarto-mode--preview-format)))
 
+(defun quarto-mode--preview-ready-p ()
+  "Return non-nil when a preview server is running and its URL is known."
+  (and (process-live-p quarto-mode--preview-process)
+       quarto-mode--preview-url))
+
+(defun quarto-mode--preview-rerender (file)
+  "Ask the running preview server to rerender FILE.
+Restart the preview when the server does not answer with 200."
+  (let ((req (format "%s://%s:%s/%s?path=%s"
+		     (url-type quarto-mode--preview-url)
+		     (url-host quarto-mode--preview-url)
+		     (url-port quarto-mode--preview-url)
+		     quarto-mode--quarto-preview-uuid
+		     (url-hexify-string file))))
+    (request req :sync t
+      :complete #'quarto-mode--preview-refresh-complete)))
+
 (defun quarto-mode--maybe-preview (name)
   "Call `quarto-preview' with filename NAME when needed.
 In that case it errors intentionally, to keep `markdown-command'
@@ -463,19 +490,33 @@ from finishing."
 	  (error "Opening %s via quarto-preview" name))
 	 ((not quarto-mode--preview-url)
 	  (error "Quarto preview is still starting"))
-	 ;; re-run quarto-preview when previous quarto-preview server returns non-200
 	 (t
-	  (let ((req (format "%s://%s:%s/%s?path=%s"
-			     (url-type quarto-mode--preview-url)
-			     (url-host quarto-mode--preview-url)
-			     (url-port quarto-mode--preview-url)
-			     quarto-mode--quarto-preview-uuid
-			     buffer-file-name)))
-	    (request req :sync t
-	      :complete #'quarto-mode--preview-refresh-complete)
-	    ;; this is not really an error,
-	    ;; but it's the best way to signal to emacs that we're done here.
-	    (error "Refreshing %s in quarto-preview" name))))))))
+	  (quarto-mode--preview-rerender buffer-file-name)
+	  ;; this is not really an error,
+	  ;; but it's the best way to signal to emacs that we're done here.
+	  (error "Refreshing %s in quarto-preview" name)))))))
+
+(defun quarto-mode--render-on-save-p ()
+  "Return non-nil when the current document should rerender on save."
+  (or quarto-render-on-save
+      (let ((bounds (quarto-mode--front-matter-bounds)))
+        (and bounds
+             (save-excursion
+               (save-restriction
+                 (widen)
+                 (goto-char (car bounds))
+                 (re-search-forward "^[ \t]*render-on-save:[ \t]*true\\b"
+                                    (cdr bounds) t)))))))
+
+(defun quarto-mode--after-save ()
+  "Rerender the saved quarto document in the running preview, if enabled."
+  (when (and (bound-and-true-p poly-quarto-mode)
+             (quarto-mode--preview-ready-p)
+             (quarto-mode--render-on-save-p))
+    (quarto-mode--preview-rerender
+     (or buffer-file-name (buffer-file-name (buffer-base-buffer))))))
+
+(add-hook 'after-save-hook #'quarto-mode--after-save)
 
 (defun quarto-mode-markdown-command (begin-region end-region buf name)
   "Call quarto, typically from inside `markdown'.
@@ -522,6 +563,7 @@ END-REGION, and insert the output of `quarto render' in BUF."
 
 (defun quarto-mode-unload-function ()
   "Pre-cleanup when `unload-feature` is called."
+  (remove-hook 'after-save-hook #'quarto-mode--after-save)
   (when quarto-mode-advice-installed
     (advice-remove #'fill-paragraph #'quarto-mode--fill-paragraph)
     (setq quarto-mode-advice-installed nil)))
