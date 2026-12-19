@@ -107,6 +107,13 @@ That is, output file names don't comply with
   :group 'quarto
   :type 'boolean)
 
+(defcustom quarto-preview-watch-inputs nil
+  "When non-nil, `quarto-preview' rerenders when input files change on disk.
+When nil, pass `--no-watch-inputs' so rerenders are only triggered
+from Emacs."
+  :group 'quarto
+  :type 'boolean)
+
 (defcustom quarto-force-preview t
   "When t, route markdown rendering through `quarto-preview'.
 This avoids producing disk output for every render command."
@@ -207,7 +214,8 @@ In project mode, project files aren't automatically watched in
 the file system.
 
 To control whether or not to show the display, customize
-`quarto-preview-display-buffer`."
+`quarto-preview-display-buffer`.  To let quarto rerender on file
+changes, customize `quarto-preview-watch-inputs`."
   (interactive)
   (when quarto-mode--preview-process
     (delete-process quarto-mode--preview-process))
@@ -220,10 +228,10 @@ To control whether or not to show the display, customize
 					   process-environment)))
 	    (make-process :name (format "quarto-preview-%s" buffer-file-name)
 			  :buffer "*quarto-preview*"
-			  :command (list quarto-command
-					 "preview"
-					 buffer-file-name
-					 "--no-watch-inputs")))))
+			  :command (append
+				    (list quarto-command "preview" buffer-file-name)
+				    (unless quarto-preview-watch-inputs
+				      '("--no-watch-inputs")))))))
     (setq quarto-mode--preview-process process)
     (with-current-buffer (process-buffer process)
       (when quarto-preview-display-buffer
