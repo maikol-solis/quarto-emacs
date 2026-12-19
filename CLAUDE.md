@@ -65,6 +65,14 @@ buffers`, `docs: document chunk evaluation`, `ci: add elisp lint
 workflow`, `chore: bump minimum Emacs to 29.1`. This applies regardless
 of the language used in conversation.
 
+**One feature or fix per commit.** Never bundle independent changes
+(two features, a feature plus a bug fix, code plus an unrelated
+`TODO.org` edit, a fix plus a version bump) into one commit, even when
+they were written together. Split them so each commit has one purpose,
+compiles cleanly on its own, and carries the README lines for its own
+change. If a subject needs "and" or the body is a list of unrelated
+bullets, split it.
+
 ## Build, lint, test
 
 Local checks (need Emacs on PATH):
