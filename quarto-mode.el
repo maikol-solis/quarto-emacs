@@ -333,7 +333,14 @@ N defaults to 0, the current line.  Lines past the buffer end are blank."
     ["Stop Preview" quarto-preview-stop t]
     ["Render" quarto-render t]
     "---"
-    ["Insert Chunk" quarto-insert-chunk t]))
+    ["Insert Chunk" quarto-insert-chunk t]
+    ["Next Chunk" polymode-next-chunk t]
+    ["Previous Chunk" polymode-previous-chunk t]
+    "---"
+    ["Run Chunk or Region" polymode-eval-region-or-chunk t]
+    ["Run Chunks Above" polymode-eval-buffer-from-beg-to-point t]
+    ["Run Chunks Below" polymode-eval-buffer-from-point-to-end t]
+    ["Run All Chunks" polymode-eval-buffer t]))
 
 ;;;###autoload
 (add-to-list 'auto-mode-alist '("\\.qmd\\'" . poly-quarto-mode))
