@@ -346,8 +346,8 @@ END-REGION, and insert the output of `quarto render' in BUF."
   ;; own values
 
   ;; tell markdown-mode to use quarto-command for C-c C-c
-  (setq markdown-command 'quarto-mode-markdown-command)
-  (setq markdown-command-needs-filename t)
+  (setq-local markdown-command #'quarto-mode-markdown-command)
+  (setq-local markdown-command-needs-filename t)
   (unless quarto-mode-advice-installed
     (advice-add #'fill-paragraph :around #'quarto-mode--fill-paragraph)
     (setq quarto-mode-advice-installed t)))
