@@ -19,6 +19,22 @@ Shipping a snippets/ directory needs a MELPA recipe :files change.
 ** TODO Per-file preview processes
 A single preview process is shared; previewing another file replaces it.
 
+** TODO Evaluate the Emacs 32 Canvas API for rendering
+Emacs 32 (unreleased, on master as of 2026) is expected to add a Canvas
+API: a `canvas' image type whose pixels a dynamic module draws directly.
+Verify it landed in etc/NEWS before building on it.
+
+It could help with:
+- Math / Mermaid / Graphviz live preview drawn inline, without
+  round-tripping through image files.
+- An in-Emacs document preview backed by a web engine module, closer
+  to VS Code's internal preview.
+
+It does not help with the LSP, snippet or per-file preview items above.
+The package targets Emacs 29.1, so any Canvas support must be optional
+(feature-detected) and likely lives in a separately compiled module,
+which complicates MELPA distribution.
+
 * Bugs
 
 ** Interaction with uniquify
