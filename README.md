@@ -38,7 +38,7 @@ If you want to associate other files to the quarto polymode, you should use `pol
 
 ### Dependencies
 
-Quarto-mode requires the following packages to be installed:
+Quarto-mode requires Emacs 29.1 or later and the following packages:
 
 - `(polymode "0.2.2")`
 - `(poly-markdown "0.2.2")`
@@ -82,6 +82,20 @@ Quarto commands live under polymode's prefix (`M-n` by default, see `polymode-pr
 | `M-n v u`     | run chunks above point (polymode)        |
 | `M-n v d`     | run chunks below point (polymode)        |
 | `M-n v b`     | run all chunks (polymode)                |
+
+## Customization
+
+All options are in the `quarto` customization group (`M-x customize-group RET quarto`).
+
+| Option                          | Default    | Effect                                                                                     |
+|---------------------------------|------------|--------------------------------------------------------------------------------------------|
+| `quarto-command`                | `quarto`   | Command used to run quarto.                                                                |
+| `quarto-preview-browser`        | `quarto`   | Where the preview opens: system browser (`quarto`), nowhere (`nil`), or a function of the URL. |
+| `quarto-preview-display-buffer` | `t`        | Show the preview process buffer when the preview starts.                                   |
+| `quarto-preview-watch-inputs`   | `nil`      | When nil, pass `--no-watch-inputs`, so only Emacs triggers rerenders.                      |
+| `quarto-render-on-save`         | `nil`      | Rerender in the running preview on save (also `editor: render-on-save: true`).             |
+| `quarto-force-preview`          | `t`        | Route markdown-mode's render commands through `quarto preview`.                            |
+| `quarto-chunk-languages`        | `r`, `python`, `julia`, … | Languages offered by `quarto-insert-chunk`.                                 |
 
 ## Differences in behavior between quarto-mode and markdown-mode
 
