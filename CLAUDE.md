@@ -117,3 +117,8 @@ or `/code-review` for a general diff review. When reviewing, weight
 heavily: optional-dependency safety, docstring/checkdoc compliance,
 `quarto-mode--` naming for internals, lexical-binding hygiene, and
 buffer-local correctness inside polymode hooks.
+
+**Commits belong to their human authors.** Leave authorship and credit
+to the person who made the change. Do not add AI tool trailers to
+commit messages or PR descriptions: no session links, no AI
+`Co-authored-by:` lines, no "Generated with …" footers.
